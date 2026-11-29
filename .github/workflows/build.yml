@@ -1,4 +1,4 @@
-name: Build Kernel (certus) + ReSukiSU
+name: Build Kernel (certus) + BakaSu + SUSFS
 
 on:
   workflow_dispatch:
@@ -44,6 +44,10 @@ jobs:
         run: |
           python3 .github/apply_perf_tweaks.py
 
+      - name: Apply SUSFS kernel-side patch (fs/ + task_struct support)
+        run: |
+          python3 .github/susfs/apply_susfs.py
+
       - name: List any leftover KSU lines (info only)
         run: |
           grep -rIn "ksu_\|CONFIG_KSU" fs kernel drivers/input security include || true
@@ -77,14 +81,27 @@ jobs:
         run: |
           cat >> arch/arm64/configs/$DEFCONFIG <<'EOF'
           CONFIG_KSU=y
-          CONFIG_KSU_MANUAL_HOOK=y
-          CONFIG_KSU_MANUAL_HOOK_AUTO_INPUT_HOOK=y
-          CONFIG_KSU_MANUAL_HOOK_AUTO_SETUID_HOOK=y
-          CONFIG_KSU_MANUAL_HOOK_AUTO_INITRC_HOOK=y
+          # Hook method switched: KSU_SUSFS replaces KSU_MANUAL_HOOK entirely
+          # (same Kconfig "KernelSU Hooking Method" choice -- mutually
+          # exclusive, not additive). KSU_SUSFS is a full inline-hook
+          # replacement, not susfs-only: it's used throughout sucompat.c /
+          # setuid_hook.c / supercall-dispatch.c in ReSukiSU, so root/su
+          # should still work the same -- confirm after flashing.
+          CONFIG_KSU_SUSFS=y
+          CONFIG_KSU_SUSFS_SUS_PATH=y
+          CONFIG_KSU_SUSFS_SUS_MOUNT=y
+          CONFIG_KSU_SUSFS_SUS_KSTAT=y
+          CONFIG_KSU_SUSFS_SPOOF_UNAME=y
+          CONFIG_KSU_SUSFS_ENABLE_LOG=y
+          CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS=y
+          CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG=y
+          CONFIG_KSU_SUSFS_OPEN_REDIRECT=y
+          CONFIG_KSU_SUSFS_SUS_MAP=y
+          CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER=y
           CONFIG_KALLSYMS=y
           CONFIG_KALLSYMS_ALL=y
           CONFIG_LOCALVERSION="-CalxClaude-Certus-BakaSU"
-          CONFIG_KSU_FULL_NAME_FORMAT="CalxClaude-BakaSU-%KSU_VERSION%-%COMMIT_SHA%"
+          CONFIG_KSU_FULL_NAME_FORMAT="CalxClaude-BakaSU+SUSFS-%KSU_VERSION%-%COMMIT_SHA%"
           EOF
 
       - name: Build kernel
