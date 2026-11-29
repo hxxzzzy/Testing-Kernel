@@ -63,7 +63,7 @@ def patch(path, func, anchor, code, decl=None, after=False):
     wr(path, s)
     print("patched %s" % path)
 
-H = "#ifdef CONFIG_KSU_MANUAL_HOOK\n"
+H = "#ifdef CONFIG_KSU\n"
 E = "#endif\n"
 
 patch("fs/exec.c",
@@ -129,5 +129,46 @@ patch("kernel/reboot.c",
       H + "\tksu_handle_sys_reboot(magic1, magic2, cmd, &arg);\n" + E + "\n",
       H + "extern int ksu_handle_sys_reboot(int magic1, int magic2, unsigned int cmd, void __user **arg);\n" + E)
 
+# --- Extra hooks required by ReSukiSU's inline_hook_check.mk (SUSFS mode) ---
+# Under CONFIG_KSU_MANUAL_HOOK, these three were covered automatically by
+# CONFIG_KSU_MANUAL_HOOK_AUTO_SETUID_HOOK / AUTO_INITRC_HOOK / AUTO_INPUT_HOOK
+# (LSM-hook based, no source patch needed). SUSFS mode's check
+# (drivers/kernelsu/tools/inline_hook_check.mk) has no such auto-hook escape
+# hatch -- it unconditionally requires these as manual call-site hooks.
+
+patch("kernel/sys.c",
+      "SYSCALL_DEFINE3(setresuid, uid_t, ruid, uid_t, euid, uid_t, suid)",
+      "\tkuid_t kruid, keuid, ksuid;\n",
+      H + "\t(void)ksu_handle_setresuid(ruid, euid, suid);\n" + E,
+      H + "extern int ksu_handle_setresuid(uid_t ruid, uid_t euid, uid_t suid);\n" + E)
+
+patch("fs/read_write.c",
+      "SYSCALL_DEFINE3(read, unsigned int, fd, char __user *, buf, size_t, count)",
+      "\tstruct fd f = fdget_pos(fd);\n",
+      H + "\tif (unlikely(ksu_sys_read_hook))\n\t\tksu_handle_sys_read(fd, &buf, &count);\n" + E,
+      H + "extern bool ksu_sys_read_hook __read_mostly;\n"
+          "extern __attribute__((cold)) int ksu_handle_sys_read(unsigned int fd,\n"
+          "\tchar __user **buf_ptr, size_t *count_ptr);\n" + E)
+
+patch("drivers/input/input.c",
+      "void input_event(struct input_dev *dev,",
+      "\tunsigned long flags;\n",
+      H + "\tif (unlikely(ksu_input_hook))\n"
+          "\t\tksu_handle_input_handle_event(&type, &code, &value);\n" + E,
+      H + "extern bool ksu_input_hook __read_mostly;\n"
+          "extern __attribute__((cold)) int ksu_handle_input_handle_event(\n"
+          "\tunsigned int *type, unsigned int *code, int *value);\n" + E)
+
+# ksu_handle_vfs_fstat (SUSFS's initrc-size-spoof hook; only compiled under
+# CONFIG_KSU_SUSFS in ksud_integration.c, so this call site is also guarded
+# by CONFIG_KSU_SUSFS specifically rather than the broader CONFIG_KSU, to
+# avoid calling an undefined symbol when building with plain CONFIG_KSU and
+# no SUSFS at all).
+patch("fs/stat.c",
+      "int vfs_fstat(unsigned int fd, struct kstat *stat)",
+      "\t\terror = vfs_getattr(&f.file->f_path, stat);\n",
+      "#ifdef CONFIG_KSU_SUSFS\n\t\tif (!error)\n\t\t\tksu_handle_vfs_fstat(fd, &stat->size);\n#endif\n",
+      "#ifdef CONFIG_KSU_SUSFS\nextern void ksu_handle_vfs_fstat(int fd, loff_t *kstat_size_ptr);\n#endif\n")
+
 print("ALL MANUAL HOOKS APPLIED")
-        
+                           
