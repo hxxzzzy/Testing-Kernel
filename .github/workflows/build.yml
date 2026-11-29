@@ -1,4 +1,4 @@
-name: Build Kernel (certus) + BakaSu + SUSFS
+name: Build Kernel (certus) + ReSukiSU
 
 on:
   workflow_dispatch:
@@ -32,9 +32,16 @@ jobs:
           git clone --depth=1 https://github.com/kdrag0n/proton-clang "$HOME/proton-clang"
           echo "$HOME/proton-clang/bin" >> "$GITHUB_PATH"
 
-      - name: Remove old KSU hooks and add BakaSU manual hooks
-        run: |
-          python3 .github/apply_hooks.py
+      # "Remove old KSU hooks and add BakaSU manual hooks" (apply_hooks.py) is
+      # REMOVED as of the SUSFS switch. Everything it inserted was wrapped in
+      # #ifdef CONFIG_KSU_MANUAL_HOOK, which is now unused (we build with
+      # CONFIG_KSU_SUSFS instead -- same Kconfig choice, mutually exclusive),
+      # so it would compile to nothing anyway. Worse, it still physically
+      # edits fs/stat.c, which collides with the SUSFS kernel patch below
+      # (confirmed: removing this step is what fixed the "Hunk #1 FAILED at
+      # 14" error in fs/stat.c). SUSFS inline hook mode covers the same
+      # root-granting surface (execve/faccessat/stat/setuid) natively inside
+      # ReSukiSU's own driver, so nothing is lost by dropping this step.
 
       - name: Raise CPU/GPU OPP table ceiling (Big 2.5GHz / Little 1.9GHz / GPU 730MHz)
         run: |
@@ -101,7 +108,7 @@ jobs:
           CONFIG_KALLSYMS=y
           CONFIG_KALLSYMS_ALL=y
           CONFIG_LOCALVERSION="-CalxClaude-Certus-BakaSU"
-          CONFIG_KSU_FULL_NAME_FORMAT="CalxClaude-BakaSU+SUSFS-%KSU_VERSION%-%COMMIT_SHA%"
+          CONFIG_KSU_FULL_NAME_FORMAT="CalxClaude-BakaSU-%KSU_VERSION%-%COMMIT_SHA%"
           EOF
 
       - name: Build kernel
