@@ -32,16 +32,21 @@ jobs:
           git clone --depth=1 https://github.com/kdrag0n/proton-clang "$HOME/proton-clang"
           echo "$HOME/proton-clang/bin" >> "$GITHUB_PATH"
 
+      - name: Fix dangling net/wireguard Kconfig reference
+        run: |
+          python3 .github/fix_wireguard_kconfig.py
+
       # "Remove old KSU hooks and add BakaSU manual hooks" (apply_hooks.py) is
-      # REMOVED as of the SUSFS switch. Everything it inserted was wrapped in
-      # #ifdef CONFIG_KSU_MANUAL_HOOK, which is now unused (we build with
+      # REMOVED as of the SUSFS switch -- replaced by "Apply SUSFS-mode KSU
+      # hooks" below. The old step inserted call-sites wrapped in
+      # #ifdef CONFIG_KSU_MANUAL_HOOK, which is unused now (we build with
       # CONFIG_KSU_SUSFS instead -- same Kconfig choice, mutually exclusive),
-      # so it would compile to nothing anyway. Worse, it still physically
-      # edits fs/stat.c, which collides with the SUSFS kernel patch below
-      # (confirmed: removing this step is what fixed the "Hunk #1 FAILED at
-      # 14" error in fs/stat.c). SUSFS inline hook mode covers the same
-      # root-granting surface (execve/faccessat/stat/setuid) natively inside
-      # ReSukiSU's own driver, so nothing is lost by dropping this step.
+      # so those would compile to nothing. But ReSukiSU's build still
+      # hard-requires UNCONDITIONAL call-sites in 7 files for SUSFS mode
+      # (checked at build time by kernel/tools/inline_hook_check.mk), and
+      # this base tree ships 3 OLD-style hooks baked in that are flagged
+      # incompatible under SUSFS. apply_susfs_hooks.py below strips those 3
+      # and inserts the correct unconditional SUSFS-mode call-sites instead.
 
       - name: Raise CPU/GPU OPP table ceiling (Big 2.5GHz / Little 1.9GHz / GPU 730MHz)
         run: |
@@ -51,13 +56,13 @@ jobs:
         run: |
           python3 .github/apply_perf_tweaks.py
 
+      - name: Apply SUSFS-mode KSU hooks (unconditional call-sites required by ReSukiSU)
+        run: |
+          python3 .github/susfs/apply_susfs_hooks.py
+
       - name: Apply SUSFS kernel-side patch (fs/ + task_struct support)
         run: |
           python3 .github/susfs/apply_susfs.py
-          
-      - name: Remove Wireguard
-        run: |
-          python3 .github/fix_wireguard_kconfig.py
 
       - name: List any leftover KSU lines (info only)
         run: |
