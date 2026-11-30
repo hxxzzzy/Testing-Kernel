@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+##!/usr/bin/env python3
 """
 Patch SUSFS (root/file hiding) into this kernel tree, wired for ReSukiSU's
 NATIVE "SUSFS Inline Hook" support -- NOT the old-style third-party
