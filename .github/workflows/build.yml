@@ -1,4 +1,4 @@
-name: Build Kernel (certus) + ReSukiSU
+name: Build Kernel (certus) + ReSukiSU + SUSFS
 
 on:
   workflow_dispatch:
@@ -108,7 +108,14 @@ jobs:
           CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG=y
           CONFIG_KSU_SUSFS_OPEN_REDIRECT=y
           CONFIG_KSU_SUSFS_SUS_MAP=y
-          CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER=y
+          # CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER left OFF on purpose: this
+          # build's susfs.c (wxx9248/susfs4ksu v2.3.0 kernel-4.9 port)
+          # doesn't implement susfs_set_priority_uid_filter() at all (no
+          # struct, no function body -- a genuine gap in that fork, not
+          # something this build.yml forgot to wire up). It's an optional,
+          # rarely-used per-app scheduling-priority exemption feature, not
+          # needed for root/su or for sus_path/sus_mount/sus_kstat hiding,
+          # so it's turned off here rather than stubbed in the kernel.
           CONFIG_KALLSYMS=y
           CONFIG_KALLSYMS_ALL=y
           CONFIG_LOCALVERSION="-CalxClaude-Certus-BakaSU"
