@@ -1,4 +1,4 @@
-name: Build Kernel (certus) + ReSukiSU + SUSFS
+name: Build Kernel (certus) + BakaSu
 
 on:
   workflow_dispatch:
