@@ -40,6 +40,10 @@ jobs:
         run: |
           python3 .github/apply_perf_tweaks.py
           
+      - name: Fix Wireguard 
+        run: |
+          python3 .github/fix_wireguard_kconfig.py
+          
       - name: List any leftover KSU lines (info only)
         run: |
           grep -rIn "ksu_\|CONFIG_KSU" fs kernel drivers/input security include || true
