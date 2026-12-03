@@ -32,33 +32,14 @@ jobs:
           git clone --depth=1 https://github.com/kdrag0n/proton-clang "$HOME/proton-clang"
           echo "$HOME/proton-clang/bin" >> "$GITHUB_PATH"
 
-      - name: Fix dangling net/wireguard Kconfig reference
-        run: |
-          python3 .github/fix_wireguard_kconfig.py
-
-      # "Remove old KSU hooks and add BakaSU manual hooks" (apply_hooks.py) and
-      # the later standalone "Apply SUSFS-mode KSU hooks" (apply_susfs_hooks.py)
-      # are BOTH removed/superseded now. apply_susfs.py below (v2) does
-      # everything in one step: its embedded patch already contains, for
-      # every file it touches, both the removal of this tree's 4
-      # pre-existing OLD-style stock KSU hooks (fs/exec.c, fs/read_write.c,
-      # drivers/input/input.c, fs/open.c) AND their SUSFS/ReSukiSU-compatible
-      # replacements, plus the 4 other required hook call-sites
-      # (fs/stat.c x2, kernel/reboot.c, kernel/sys.c) -- all 8 markers
-      # ReSukiSU's build-time kernel/tools/inline_hook_check.mk requires.
-
       - name: Raise CPU/GPU OPP table ceiling (Big 2.5GHz / Little 1.9GHz / GPU 730MHz)
         run: |
           python3 .github/apply_oc_table.py
-
+          
       - name: I/O scheduler + GPU DVFS responsiveness tweaks
         run: |
           python3 .github/apply_perf_tweaks.py
-
-      - name: Apply SUSFS kernel-side patch (fs/ + hooks + task_struct support)
-        run: |
-          python3 .github/susfs/apply_susfs.py
-
+          
       - name: List any leftover KSU lines (info only)
         run: |
           grep -rIn "ksu_\|CONFIG_KSU" fs kernel drivers/input security include || true
