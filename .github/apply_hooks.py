@@ -171,4 +171,5 @@ patch("fs/stat.c",
       "#ifdef CONFIG_KSU_SUSFS\nextern void ksu_handle_vfs_fstat(int fd, loff_t *kstat_size_ptr);\n#endif\n")
 
 print("ALL MANUAL HOOKS APPLIED")
-                           
+
+    
