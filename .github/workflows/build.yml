@@ -32,18 +32,22 @@ jobs:
           git clone --depth=1 https://github.com/kdrag0n/proton-clang "$HOME/proton-clang"
           echo "$HOME/proton-clang/bin" >> "$GITHUB_PATH"
 
-      - name: Raise CPU/GPU OPP table ceiling (Big 2.5GHz / Little 1.9GHz / GPU 730MHz)
+      - name: Fix Wireguard
+        run: |
+          python3 .github/fix_wireguard_kconfig.py
+
+      - name: Remove old KSU hooks and add BakaSU manual hooks
+        run: |
+          python3 .github/apply_hooks.py
+
+      - name: Raise CPU/GPU OPP table ceiling (Big 2.5GHz / Little 1.9GHz / GPU 730+800+900MHz)
         run: |
           python3 .github/apply_oc_table.py
-          
+
       - name: I/O scheduler + GPU DVFS responsiveness tweaks
         run: |
           python3 .github/apply_perf_tweaks.py
-          
-      - name: Fix Wireguard 
-        run: |
-          python3 .github/fix_wireguard_kconfig.py
-          
+
       - name: List any leftover KSU lines (info only)
         run: |
           grep -rIn "ksu_\|CONFIG_KSU" fs kernel drivers/input security include || true
@@ -77,30 +81,14 @@ jobs:
         run: |
           cat >> arch/arm64/configs/$DEFCONFIG <<'EOF'
           CONFIG_KSU=y
-          # Hook method switched: KSU_SUSFS replaces KSU_MANUAL_HOOK entirely
-          # (same Kconfig "KernelSU Hooking Method" choice -- mutually
-          # exclusive, not additive). KSU_SUSFS is a full inline-hook
-          # replacement, not susfs-only: it's used throughout sucompat.c /
-          # setuid_hook.c / supercall-dispatch.c in ReSukiSU, so root/su
-          # should still work the same -- confirm after flashing.
-          CONFIG_KSU_SUSFS=y
-          CONFIG_KSU_SUSFS_SUS_PATH=y
-          CONFIG_KSU_SUSFS_SUS_MOUNT=y
-          CONFIG_KSU_SUSFS_SUS_KSTAT=y
-          CONFIG_KSU_SUSFS_SPOOF_UNAME=y
-          CONFIG_KSU_SUSFS_ENABLE_LOG=y
-          CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS=y
-          CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG=y
-          CONFIG_KSU_SUSFS_OPEN_REDIRECT=y
-          CONFIG_KSU_SUSFS_SUS_MAP=y
-          # CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER left OFF on purpose: this
-          # build's susfs.c (wxx9248/susfs4ksu v2.3.0 kernel-4.9 port)
-          # doesn't implement susfs_set_priority_uid_filter() at all (no
-          # struct, no function body -- a genuine gap in that fork, not
-          # something this build.yml forgot to wire up). It's an optional,
-          # rarely-used per-app scheduling-priority exemption feature, not
-          # needed for root/su or for sus_path/sus_mount/sus_kstat hiding,
-          # so it's turned off here rather than stubbed in the kernel.
+          # SUSFS is OFF for now (Cal is holding off on compiling it) -- using
+          # plain CONFIG_KSU_MANUAL_HOOK instead of CONFIG_KSU_SUSFS, since
+          # the call-site hooks apply_hooks.py inserts are plain
+          # ksu_handle_*()/ksu_sys_read_hook style, not SUSFS-flavored ones.
+          # When SUSFS integration comes back later, this flips back to
+          # CONFIG_KSU_SUSFS=y + the CONFIG_KSU_SUSFS_* feature flags, same
+          # as before.
+          CONFIG_KSU_MANUAL_HOOK=y
           CONFIG_KALLSYMS=y
           CONFIG_KALLSYMS_ALL=y
           CONFIG_LOCALVERSION="-CalxClaude-Certus-BakaSU"
