@@ -39,11 +39,7 @@ jobs:
       - name: Remove old KSU hooks and add BakaSU manual hooks
         run: |
           python3 .github/apply_hooks.py
-
-      - name: Raise CPU/GPU OPP table ceiling (Big 2.5GHz / Little 1.9GHz / GPU 730+800+900MHz)
-        run: |
-          python3 .github/apply_oc_table.py
-
+          
       - name: I/O scheduler + GPU DVFS responsiveness tweaks
         run: |
           python3 .github/apply_perf_tweaks.py
